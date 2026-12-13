@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duskline — a day on Embermere Lake</title>
+<meta name="description" content="Duskline is an original fishing game: cast from the old dock, hook fourteen species, fight them in on a singing line, keep a journal, sell the day's haul at the market stall and upgrade your rod, line, bait and charm before the lanterns come out.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1626; }
+  body { display: grid; place-items: center; }
+  #game {
+    display: block;
+    width: min(100vw, 177.78vh);
+    height: min(56.25vw, 100vh);
+    touch-action: none;
+    cursor: crosshair;
+  }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720" aria-label="Duskline, a fishing game. Move the mouse or use arrow keys to aim, hold and release Space or the mouse to cast, press again when the bobber dips to hook, then hold and release to reel the fish in without snapping the line. L opens the catch journal, B the market stall."></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
