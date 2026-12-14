@@ -39,7 +39,9 @@ export function createGame(seed) {
     coins: 40,
     upgrades: { rod: 0, line: 0, bait: 0, charm: 0 },
     journal: [],              // today's catches, newest last
-    lifetime: { count: 0, kg: 0, earned: 0, best: null },
+    lifetime: { count: 0, kg: 0, earned: 0, best: null, seen: {} },
+    streak: 0,                // consecutive landed fish; pays a value bonus
+    bestStreak: 0,
     quest: null,
     questDone: false,
     wind: 0,                  // -1..1, pushes the cast
@@ -67,6 +69,7 @@ export function createGame(seed) {
 function startDay(g, first = false) {
   g.minutes = DAY_START;
   g.journal = [];
+  g.streak = 0;
   g.questDone = false;
   g.quest = QUESTS[Math.floor(g.rng() * QUESTS.length)];
   g.wind = Math.round((g.rng() * 2 - 1) * 10) / 10;
@@ -162,6 +165,24 @@ export function haulValue(g) {
 export function haulKg(g) {
   return Math.round(g.journal.reduce((sum, c) => sum + c.kg, 0) * 100) / 100;
 }
+// How many of the fourteen species the angler has ever landed (the Lake Dex).
+export function dexCount(g) {
+  return Object.keys(g.lifetime.seen).length;
+}
+
+// The water is read in three zones; the aim ring names the one under it.
+export function zoneName(x) {
+  return x < 640 ? 'SHALLOWS' : x < 920 ? 'MIDWATER' : 'THE DEEP';
+}
+export function zoneHint(x) {
+  return x < 640 ? 'minnows & perch' : x < 920 ? 'pike, trout, carp' : 'sturgeon & legends';
+}
+
+// What the rod hand can feel before the fish is seen: a size class.
+export function sizeClass(kg) {
+  return kg < 0.8 ? 'a light tug' : kg < 2 ? 'a lively fish' : kg < 4.5 ? 'something heavy' : kg < 8 ? 'a real weight' : 'a lake monster';
+}
+
 export function questProgress(g) {
   const q = g.quest;
   if (!q) return 0;
@@ -209,26 +230,33 @@ export function rodTip(g) {
 export function strike(g) {
   if (g.phase === 'bite' && g.hooked) {
     const fish = g.hooked;
+    // A strike in the first third of the dive is a PERFECT STRIKE: the hook
+    // sets deep, the fish tires faster and the market pays a premium.
+    const perfect = g.biteWindow > 0.6;
     fish.state = 'hooked';
     g.phase = 'fight';
     const dist = clamp((fish.x - DOCK_X) / 900, 0.25, 1);
     g.fight = {
       distance: dist,
       tension: 34,
-      stamina: 46 + fish.species.fight * 74 + Math.min(30, fish.kg * 2.2),
+      stamina: (46 + fish.species.fight * 74 + Math.min(30, fish.kg * 2.2)) * (perfect ? 0.8 : 1),
       surge: false, surgeTimer: 1.6 + g.rng() * 1.6,
       reelHeld: false, strainTime: 0, clickTimer: 0, leapTimer: 2.2,
+      perfect,
     };
-    splash(g, fish.x, WATER_Y, 26);
+    splash(g, fish.x, WATER_Y, perfect ? 40 : 26, perfect ? 1.3 : 1);
     sfx.hook();
     sfx.splash(true);
-    say(g, `Hooked! Something ${fish.species.fight > 0.7 ? 'heavy' : 'lively'} is on the line…`, 2.6);
+    say(g, perfect
+      ? `PERFECT STRIKE! ${sizeClass(fish.kg)} — hooked clean…`
+      : `Hooked! ${sizeClass(fish.kg)} is on the line…`, 2.6);
     return true;
   }
   if (g.phase === 'waiting') {
-    // Struck too early: the shoal bolts and the bobber comes back empty.
+    // Struck too early: the shoal bolts, the streak dies, the bobber returns.
     for (const f of g.fish) if (Math.abs(f.x - g.bobber.x) < 190) f.state = 'flee';
-    reelInEmpty(g, 'Too soon — you snatched the bait away.');
+    g.streak = 0;
+    reelInEmpty(g, 'Too soon — you snatched the bait away. Streak lost.');
     return true;
   }
   return false;
@@ -281,7 +309,7 @@ function finishDay(g) {
     g.coins += g.quest.bonus;
     sfx.quest();
   }
-  const score = worth + (done ? 150 : 0) + g.journal.length * 12;
+  const score = worth + (done ? 150 : 0) + g.journal.length * 12 + dexCount(g) * 18 + g.bestStreak * 14;
   g.grade =
     score >= 950 ? { letter: 'S', title: 'Keeper of the Lanterns' } :
     score >= 650 ? { letter: 'A', title: 'Master of Embermere' } :
@@ -385,6 +413,7 @@ export function step(g, dt, input) {
       g.biteWindow -= dt;
       if (g.biteWindow <= 0) {
         if (g.hooked) { g.hooked.state = 'flee'; }
+        g.streak = 0;
         sfx.escape();
         reelInEmpty(g, 'It spat the hook. Strike the moment the bobber dives!');
       }
@@ -456,6 +485,7 @@ function stepFight(g, dt, input) {
       sfx.snap();
       const name = fish.species.name;
       g.fight = null;
+      g.streak = 0;
       reelInEmpty(g, `The line snapped! The ${name} is gone. Ease off during surges.`);
       return;
     }
@@ -467,6 +497,7 @@ function stepFight(g, dt, input) {
     fish.state = 'flee';
     sfx.escape();
     g.fight = null;
+    g.streak = 0;
     reelInEmpty(g, 'It ran the spool dry and shook free. Keep some pressure on.');
     return;
   }
@@ -476,12 +507,22 @@ function stepFight(g, dt, input) {
 
 function landFish(g) {
   const fish = g.hooked;
-  const priceBonus = 1 + g.upgrades.charm * 0.08;
+  const perfect = !!(g.fight && g.fight.perfect);
+  // The streak pays: each consecutive landed fish adds +8% market value
+  // (capped at +40%), and a perfect strike adds a further +15%.
+  g.streak += 1;
+  g.bestStreak = Math.max(g.bestStreak, g.streak);
+  const streakPct = Math.min(g.streak - 1, 5) * 8;
+  const priceBonus = (1 + g.upgrades.charm * 0.08) * (1 + streakPct / 100) * (perfect ? 1.15 : 1);
   const value = Math.max(2, Math.round(fish.kg * fish.species.coinsPerKg * priceBonus));
+  const newSpecies = !g.lifetime.seen[fish.species.id];
+  g.lifetime.seen[fish.species.id] = true;
   const entry = {
     species: fish.species, kg: fish.kg, value,
     time: clockText(g.minutes), sold: false,
     record: fish.kg > (g.lifetime.best?.kg ?? 0),
+    perfect, streak: g.streak, streakPct, newSpecies,
+    lengthCm: Math.round((16 + Math.pow(fish.kg, 0.34) * 24) * (fish.species.long ? 1.35 : 1)),
   };
   g.journal.push(entry);
   g.lifetime.count += 1;

@@ -20,7 +20,7 @@ export const SPECIES = [
   { id: 'sturgeon', name: 'Stone Sturgeon',  rarity: 2, weight: 4,  depth: 0.9,  hours: [6, 22],  kg: [4.0, 14.0], coinsPerKg: 55,  fight: 0.88, body: '#6b7076', belly: '#c9ced2', fin: '#484d52', pattern: 'plates', long: true },
   { id: 'eel',      name: 'Glass Eel',       rarity: 2, weight: 4,  depth: 0.65, hours: [19, 22], kg: [0.4, 1.6],  coinsPerKg: 110, fight: 0.66, body: '#9fd8d2', belly: '#e2fbf6', fin: '#5fa8a2', pattern: 'glow', long: true },
   { id: 'salmon',   name: 'Copper Salmon',   rarity: 2, weight: 4,  depth: 0.35, hours: [6, 10],  kg: [2.0, 7.0],  coinsPerKg: 68,  fight: 0.8,  body: '#b06a52', belly: '#f0d9c8', fin: '#7d4634', pattern: 'speckle' },
-  { id: 'moonkoi',  name: 'Moonkoi',         rarity: 3, weight: 1.2, depth: 0.2, hours: [20, 22], kg: [1.0, 3.5],  coinsPerKg: 240, fight: 0.72, body: '#dfe6f5', belly: '#ffffff', fin: '#93a8d8', pattern: 'glow' },
+  { id: 'moonkoi',  name: 'Moonkoi',         rarity: 3, weight: 1.2, depth: 0.2, hours: [20, 22], kg: [1.0, 3.5],  coinsPerKg: 240, fight: 0.72, body: '#aebfe8', belly: '#f4f8ff', fin: '#6f87c4', pattern: 'glow' },
   { id: 'king',     name: 'The Ember King',  rarity: 3, weight: 0.7, depth: 0.6, hours: [17, 21], kg: [6.0, 18.0], coinsPerKg: 200, fight: 0.97, body: '#c23b2e', belly: '#f6c177', fin: '#7e2118', pattern: 'crown' },
 ];
 

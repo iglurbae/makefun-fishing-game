@@ -148,14 +148,26 @@ canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
 // ---- screenshot scenes: real states, reached by the game's own rules ----
 function seedJournal(entries) {
-  g.journal = entries.map(([id, kg, time, sold]) => {
+  g.journal = entries.map(([id, kg, time, sold], i) => {
     const species = SPECIES.find((s) => s.id === id);
-    return { species, kg, value: Math.round(kg * species.coinsPerKg), time, sold: !!sold, record: false };
+    return {
+      species, kg, value: Math.round(kg * species.coinsPerKg), time, sold: !!sold,
+      record: false, perfect: i % 3 === 1, streak: i + 1, streakPct: Math.min(i, 5) * 8,
+      newSpecies: false,
+      lengthCm: Math.round((16 + Math.pow(kg, 0.34) * 24) * (species.long ? 1.35 : 1)),
+    };
   });
   g.lifetime.count = g.journal.length + 23;
   g.lifetime.kg = 41.6;
   g.lifetime.earned = 612;
   g.lifetime.best = { name: 'Old Mill Carp', kg: 5.42 };
+  // The dex so far: today's species plus a couple from earlier days.
+  g.lifetime.seen = {};
+  for (const e of g.journal) g.lifetime.seen[e.species.id] = true;
+  g.lifetime.seen.minnow = true;
+  g.lifetime.seen.bream = true;
+  g.streak = g.journal.length;
+  g.bestStreak = g.journal.length;
 }
 
 function hookFish(id, x, kg, leap = 0) {
@@ -181,11 +193,14 @@ function applyShot(name) {
       ['pike', 2.91, '10:14'], ['bream', 1.24, '11:47'], ['carp', 3.88, '14:20'],
       ['koi', 1.47, '17:58'],
     ]);
-    const fish = hookFish('salmon', 838, 4.62, 0.52);
+    const fish = hookFish('salmon', 812, 5.84, 0.52);
+    fish.sizeT = 1;
+    g.streak = 4;
+    g.bestStreak = 4;
     g.phase = 'fight';
-    g.fight = { distance: 0.68, tension: 57, stamina: 74, surge: false, surgeTimer: 9, reelHeld: true, strainTime: 0, clickTimer: 0, leapTimer: 9 };
-    splash(g, fish.x, WATER_Y, 34, 1.35);
-    g.message = 'Hooked! Something heavy is on the line…';
+    g.fight = { distance: 0.64, tension: 57, stamina: 74, surge: false, surgeTimer: 9, reelHeld: true, strainTime: 0, clickTimer: 0, leapTimer: 9, perfect: true };
+    splash(g, fish.x, WATER_Y, 44, 1.45);
+    g.message = 'PERFECT STRIKE! A Copper Salmon tears into the sunset…';
     g.messageTimer = 9;
   } else if (name === 'fight') {
     // Mid-afternoon, a Stone Sturgeon surging, tension in the red.
@@ -198,8 +213,11 @@ function applyShot(name) {
     ]);
     const fish = hookFish('sturgeon', 792, 9.74, 0);
     fish.depth = 0.34;
+    fish.sizeT = 1;
+    g.streak = 3;
+    g.bestStreak = 3;
     g.phase = 'fight';
-    g.fight = { distance: 0.61, tension: 104, stamina: 58, surge: true, surgeTimer: 9, reelHeld: false, strainTime: 0, clickTimer: 0, leapTimer: 9 };
+    g.fight = { distance: 0.61, tension: 104, stamina: 58, surge: true, surgeTimer: 9, reelHeld: false, strainTime: 0, clickTimer: 0, leapTimer: 9, perfect: false };
     splash(g, fish.x, WATER_Y, 30, 1.25);
     g.message = 'It runs! Ease off the reel…';
     g.messageTimer = 9;
@@ -229,6 +247,13 @@ function applyShot(name) {
     ]);
     g.lastCatch = g.journal[g.journal.length - 1];
     g.lastCatch.record = true;
+    g.lastCatch.newSpecies = true;
+    g.lastCatch.perfect = true;
+    g.lastCatch.streak = 5;
+    g.lastCatch.streakPct = 32;
+    g.lastCatch.value = Math.round(g.lastCatch.kg * g.lastCatch.species.coinsPerKg * 1.32 * 1.15);
+    g.streak = 5;
+    g.bestStreak = 5;
     g.phase = 'caught';
     g.message = '';
     g.messageTimer = 0;
@@ -237,14 +262,27 @@ function applyShot(name) {
   for (let i = 0; i < 90; i++) step(g, 1 / 30, { reel: false });
   if (name === 'cover' && g.hooked && g.fight) {
     g.hooked.leap = 0.52;
-    g.hooked.x = 838;
+    g.hooked.x = 812;
     g.fight.tension = 57;
-    g.fight.distance = 0.68;
+    g.fight.distance = 0.64;
     g.fight.stamina = 74;
     g.minutes = 18 * 60 + 42;
-    splash(g, g.hooked.x, WATER_Y, 26, 1.3);
+    g.message = 'PERFECT STRIKE! A Copper Salmon tears into the sunset…';
+    g.messageTimer = 9;
+    splash(g, g.hooked.x, WATER_Y, 40, 1.45);
+    // Freeze the splash mid-flight and open the ripple ring under the leap.
+    for (const p of g.particles) { p.y += p.vy * 0.32; p.x += p.vx * 0.32; p.age = p.life * 0.3; }
+    g.ripples.push({ x: g.hooked.x, y: WATER_Y + 5, r: 58, age: 0.35, life: 1.6 });
+    g.ripples.push({ x: g.hooked.x, y: WATER_Y + 5, r: 34, age: 0.2, life: 1.6 });
   }
-  if (name === 'fight' && g.fight) { g.fight.tension = 104; g.fight.surge = true; g.minutes = 15 * 60 + 8; }
+  if (name === 'fight' && g.fight) {
+    g.fight.tension = 104; g.fight.surge = true; g.minutes = 15 * 60 + 8;
+    if (g.hooked) {
+      splash(g, g.hooked.x, WATER_Y, 30, 1.3);
+      for (const p of g.particles) { p.y += p.vy * 0.3; p.x += p.vx * 0.3; p.age = p.life * 0.3; }
+      g.ripples.push({ x: g.hooked.x, y: WATER_Y + 5, r: 48, age: 0.3, life: 1.6 });
+    }
+  }
   if (name === 'market') g.minutes = 10 * 60 + 24;
   if (name === 'night') g.minutes = 21 * 60 + 6;
 }

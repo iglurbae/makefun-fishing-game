@@ -4,15 +4,16 @@
 // its species colours and pattern. HUD and panels live in hud.js.
 
 import { SKY_STOPS, WATER_Y, DOCK_X, RARITY_COLOURS } from './data.js';
-import { rodTip, fishY, fishLength } from './world.js';
+import { rodTip, fishY, fishLength, zoneName, zoneHint } from './world.js';
 
 const W = 1280;
 const H = 720;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 
-function hexRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
+function hexRgb(colour) {
+  if (colour.startsWith('rgb')) return colour.match(/\d+/g).slice(0, 3).map(Number);
+  const n = parseInt(colour.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 function mix(a, b, t) {
@@ -61,11 +62,18 @@ export function drawScene(ctx, g) {
   drawLineAndBobber(ctx, g, pal);
   drawParticles(ctx, g);
   if (pal.night > 0.05) drawNightGlow(ctx, g, pal);
+  // A soft vignette pulls the eye to the water and the line.
+  const vig = ctx.createRadialGradient(640, 380, 420, 640, 380, 860);
+  vig.addColorStop(0, 'rgba(6,14,24,0)');
+  vig.addColorStop(1, 'rgba(6,14,24,0.30)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
 }
 
 function drawSky(ctx, g, pal) {
   const grad = ctx.createLinearGradient(0, 0, 0, WATER_Y);
   grad.addColorStop(0, pal.skyTop);
+  grad.addColorStop(0.58, mix(pal.skyTop, pal.skyLow, 0.55));
   grad.addColorStop(1, pal.skyLow);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, WATER_Y);
@@ -113,15 +121,24 @@ function drawSky(ctx, g, pal) {
     }
   }
 
-  // Slow clouds, tinted by the hour.
+  // Slow clouds, tinted by the hour, shaded underneath so they have volume.
   const rng = scatter(4242);
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     const baseX = rng() * 1400;
-    const y = 42 + rng() * 150;
-    const scale = 0.7 + rng() * 1.1;
-    const x = ((baseX + g.time * (3 + i)) % 1500) - 110;
-    ctx.fillStyle = pal.night > 0.4 ? 'rgba(40,48,80,0.55)' : `rgba(255,${244 - pal.dusk * 60},${228 - pal.dusk * 80},0.72)`;
-    for (const [dx, dy, r] of [[0, 0, 34], [36, 6, 26], [-38, 8, 24], [12, -13, 24]]) {
+    const y = 40 + rng() * 158;
+    const scale = 0.65 + rng() * 1.15;
+    const x = ((baseX + g.time * (3 + i)) % 1520) - 120;
+    const puffs = [[0, 0, 34], [38, 7, 26], [-40, 9, 24], [13, -14, 25], [-16, -9, 20], [58, 13, 17]];
+    // Shaded belly first, offset down.
+    ctx.fillStyle = pal.night > 0.4 ? 'rgba(30,38,68,0.6)' : `rgba(${196 - pal.dusk * 40},${168 - pal.dusk * 30},${190 - pal.dusk * 60},0.55)`;
+    for (const [dx, dy, r] of puffs) {
+      ctx.beginPath();
+      ctx.ellipse(x + dx * scale, y + (dy + 9) * scale, r * scale * 1.5, r * scale * 0.52, 0, 0, 6.29);
+      ctx.fill();
+    }
+    // Lit tops.
+    ctx.fillStyle = pal.night > 0.4 ? 'rgba(52,62,98,0.55)' : `rgba(255,${246 - pal.dusk * 52},${232 - pal.dusk * 74},0.78)`;
+    for (const [dx, dy, r] of puffs) {
       ctx.beginPath();
       ctx.ellipse(x + dx * scale, y + dy * scale, r * scale * 1.5, r * scale * 0.55, 0, 0, 6.29);
       ctx.fill();
@@ -172,11 +189,26 @@ function pine(ctx, x, y, h, colour) {
 }
 
 function drawHills(ctx, g, pal) {
-  ridge(ctx, 372, 120, 111, pal.hillFar);
+  const far = ridge(ctx, 368, 138, 111, mix(pal.hillFar, pal.skyLow, 0.28));
+  // Snow catching the light on the highest far peaks.
+  ctx.fillStyle = pal.night > 0.4 ? 'rgba(210,222,245,0.5)' : 'rgba(255,252,244,0.85)';
+  for (const [x, y] of far) {
+    if (y > 292) continue;
+    ctx.beginPath();
+    ctx.moveTo(x - 17, y + 21);
+    ctx.lineTo(x, y - 2);
+    ctx.lineTo(x + 17, y + 21);
+    ctx.lineTo(x + 7, y + 14);
+    ctx.lineTo(x, y + 20);
+    ctx.lineTo(x - 8, y + 13);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ridge(ctx, 398, 96, 333, pal.hillFar);
   const near = ridge(ctx, 424, 74, 222, pal.hillNear);
   // Pines along the near shore.
   const rng = scatter(999);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 64; i++) {
     const x = rng() * W;
     if (x < 330) continue; // keep the dock's shore clear
     const seg = near[Math.min(near.length - 1, Math.max(0, Math.floor((x + 40) / 80)))];
@@ -205,6 +237,41 @@ function drawWater(ctx, g, pal) {
   grad.addColorStop(1, pal.waterDeep);
   ctx.fillStyle = grad;
   ctx.fillRect(0, WATER_Y, W, H - WATER_Y);
+
+  // Shafts of light slanting down through the water (day and dusk).
+  const rayAlpha = 0.10 * (1 - pal.night * 0.85);
+  if (rayAlpha > 0.012) {
+    for (let i = 0; i < 7; i++) {
+      const rx = 430 + i * 128 + Math.sin(g.time * 0.24 + i * 1.9) * 22;
+      const rg = ctx.createLinearGradient(rx, WATER_Y, rx + 120, H);
+      rg.addColorStop(0, `rgba(255,240,200,${rayAlpha})`);
+      rg.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(rx, WATER_Y);
+      ctx.lineTo(rx + 44, WATER_Y);
+      ctx.lineTo(rx + 168, H);
+      ctx.lineTo(rx + 96, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Faint zone seams: shallows, midwater, the deep.
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([3, 9]);
+  for (const zx of [640, 920]) {
+    ctx.beginPath();
+    ctx.moveTo(zx, WATER_Y + 10);
+    ctx.lineTo(zx - 26, H - 14);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // The bright waterline itself.
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(300, WATER_Y - 1, W - 300, 2);
 
   // The sun or moon's glitter path.
   const dayT = clamp((g.minutes - 360) / (22 * 60 - 360), 0, 1);
@@ -251,18 +318,51 @@ function drawWater(ctx, g, pal) {
 }
 
 function drawUnderwater(ctx, g, pal) {
-  // Weed beds swaying.
+  // Weed beds swaying, in two depths.
   const rng = scatter(808);
-  ctx.strokeStyle = 'rgba(46,110,84,0.5)';
-  ctx.lineWidth = 3;
   ctx.lineCap = 'round';
-  for (let i = 0; i < 26; i++) {
-    const x = 350 + rng() * 900;
-    const hgt = 40 + rng() * 86;
-    const sway = Math.sin(g.time * 1.1 + i * 1.3) * 9;
+  for (let i = 0; i < 44; i++) {
+    const x = 345 + rng() * 915;
+    const hgt = 36 + rng() * 104;
+    const sway = Math.sin(g.time * 1.1 + i * 1.3) * 10;
+    ctx.strokeStyle = i % 3 ? 'rgba(46,110,84,0.5)' : 'rgba(70,150,104,0.55)';
+    ctx.lineWidth = i % 3 ? 3 : 4.2;
     ctx.beginPath();
     ctx.moveTo(x, H);
     ctx.quadraticCurveTo(x + sway * 0.4, H - hgt * 0.6, x + sway, H - hgt);
+    ctx.stroke();
+    if (i % 5 === 0) {
+      ctx.fillStyle = 'rgba(120,200,150,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(x + sway, H - hgt, 5, 9, sway * 0.03, 0, 6.29);
+      ctx.fill();
+    }
+  }
+  // Sunken rocks and a drowned log on the bed.
+  const rocks = scatter(1212);
+  for (let i = 0; i < 12; i++) {
+    const x = 380 + rocks() * 860;
+    const wHalf = 16 + rocks() * 34;
+    ctx.fillStyle = 'rgba(24,44,58,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(x, H - 4, wHalf, 9 + rocks() * 10, 0, Math.PI, 6.29);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(140,180,190,0.20)';
+    ctx.beginPath();
+    ctx.ellipse(x - wHalf * 0.25, H - 12 - rocks() * 6, wHalf * 0.45, 4, -0.15, 0, 6.29);
+    ctx.fill();
+  }
+  // Rising bubbles from the weed.
+  const bub = scatter(3434);
+  ctx.strokeStyle = 'rgba(220,245,255,0.5)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 26; i++) {
+    const bx = 370 + bub() * 880;
+    const speed = 14 + bub() * 22;
+    const by = H - ((g.time * speed + bub() * 260) % 252);
+    if (by < WATER_Y + 14) continue;
+    ctx.beginPath();
+    ctx.arc(bx + Math.sin(g.time * 2 + i * 2.1) * 3, by, 1.6 + bub() * 2.6, 0, 6.29);
     ctx.stroke();
   }
 
@@ -271,8 +371,14 @@ function drawUnderwater(ctx, g, pal) {
   for (const fish of sorted) {
     if (fish.state === 'hooked') continue;
     const y = fishY(fish) + Math.sin(fish.phase) * 4;
-    const alpha = 0.52 + (1 - fish.depth) * 0.34;
-    drawFish(ctx, fish, fish.x, y, fishLength(fish), fish.dir, g.time, alpha, pal);
+    const len = fishLength(fish);
+    // Soft shadow on the water below, so the fish sits IN the lake.
+    ctx.fillStyle = 'rgba(6,24,38,0.30)';
+    ctx.beginPath();
+    ctx.ellipse(fish.x + 7, y + len * 0.30, len * 0.46, len * 0.10, 0, 0, 6.29);
+    ctx.fill();
+    const alpha = 0.58 + (1 - fish.depth) * 0.36;
+    drawFish(ctx, fish, fish.x, y, len, fish.dir, g.time, alpha, pal);
   }
   const hooked = g.hooked;
   if (hooked && hooked.state === 'hooked') {
@@ -299,6 +405,20 @@ export function drawFish(ctx, fish, x, y, len, dir, time, alpha, pal, angle = 0)
   ctx.rotate(angle * dir);
   ctx.scale(dir, 1);
   ctx.globalAlpha = alpha;
+
+  // Rare and legendary fish carry a breathing aura of their rarity colour.
+  if (s.rarity >= 2) {
+    const pulse = 0.75 + 0.25 * Math.sin(time * 2.6 + fish.phase * 2);
+    const aura = ctx.createRadialGradient(0, 0, len * 0.1, 0, 0, len * 0.78);
+    aura.addColorStop(0, RARITY_COLOURS[s.rarity] + '55');
+    aura.addColorStop(1, RARITY_COLOURS[s.rarity] + '00');
+    ctx.globalAlpha = alpha * pulse;
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, len * 0.78, hgt * 1.5, 0, 0, 6.29);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+  }
 
   // Tail.
   ctx.fillStyle = s.fin;
@@ -378,6 +498,20 @@ export function drawFish(ctx, fish, x, y, len, dir, time, alpha, pal, angle = 0)
   }
   ctx.restore();
 
+  // Wet highlight along the back, and a mouth at the snout.
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = Math.max(1.6, hgt * 0.07);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.34, -hgt * 0.30);
+  ctx.quadraticCurveTo(0, -hgt * 0.56, len * 0.36, -hgt * 0.24);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,30,40,0.5)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(len * 0.47, hgt * 0.10, hgt * 0.13, 0.5, 2.2);
+  ctx.stroke();
+
   // Dorsal and pectoral fins.
   ctx.fillStyle = s.fin;
   ctx.beginPath();
@@ -452,9 +586,28 @@ function drawSurfaceLife(ctx, g, pal) {
     ctx.ellipse(r.x, r.y, r.r, r.r * 0.24, 0, 0, 6.29);
     ctx.stroke();
   }
-  // Lily pads with one pink flower.
+  // Dragonflies stitching over the surface by day.
+  if (pal.night < 0.4) {
+    for (let i = 0; i < 4; i++) {
+      const dx = 560 + i * 190 + Math.sin(g.time * 0.7 + i * 2.4) * 90;
+      const dy = WATER_Y - 26 + Math.cos(g.time * 1.9 + i * 1.7) * 16;
+      const flap = Math.sin(g.time * 34 + i * 3) * 0.5;
+      ctx.strokeStyle = 'rgba(40,90,110,0.85)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(dx - 9, dy + 3); ctx.lineTo(dx + 9, dy - 3); ctx.stroke();
+      ctx.fillStyle = 'rgba(200,235,250,0.38)';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(dx + side * 2.4, dy - 4 - flap * 2.4, 8, 2.4, side * (0.5 + flap * 0.4), 0, 6.29);
+        ctx.fill();
+      }
+      ctx.fillStyle = i % 2 ? '#3d8fa8' : '#c2503e';
+      ctx.beginPath(); ctx.arc(dx + 10, dy - 4, 3, 0, 6.29); ctx.fill();
+    }
+  }
+  // Lily pads with pink flowers.
   const rng = scatter(606);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 13; i++) {
     const x = 420 + rng() * 800;
     const y = WATER_Y + 16 + rng() * 66;
     const bob = Math.sin(g.time * 1.3 + i * 2.2) * 1.6;
@@ -462,7 +615,7 @@ function drawSurfaceLife(ctx, g, pal) {
     ctx.beginPath();
     ctx.ellipse(x, y + bob, 17 + rng() * 12, 5.5, 0, 0.35, 5.9);
     ctx.fill();
-    if (i === 3) {
+    if (i === 3 || i === 8) {
       ctx.fillStyle = '#f2a7c3';
       for (let p = 0; p < 5; p++) {
         const a = (p / 5) * 6.28;
@@ -507,6 +660,48 @@ function drawDockAndAngler(ctx, g, pal) {
   ctx.lineTo(0, H);
   ctx.closePath();
   ctx.fill();
+  // Grass shading, tufts and wildflowers on the bank.
+  const bankGrad = ctx.createLinearGradient(0, WATER_Y, 0, H);
+  bankGrad.addColorStop(0, 'rgba(255,240,190,0.10)');
+  bankGrad.addColorStop(1, 'rgba(4,20,14,0.38)');
+  ctx.fillStyle = bankGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, WATER_Y + 30);
+  ctx.quadraticCurveTo(120, WATER_Y - 26, 330, WATER_Y + 18);
+  ctx.lineTo(330, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+  const tufts = scatter(2024);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    const tx = tufts() * 322;
+    const ty = WATER_Y + 26 + tufts() * 250;
+    const th = 7 + tufts() * 13;
+    ctx.strokeStyle = tufts() < 0.5 ? 'rgba(90,160,100,0.55)' : 'rgba(50,110,70,0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.quadraticCurveTo(tx + Math.sin(g.time * 1.4 + i) * 2, ty - th * 0.6, tx + (tufts() - 0.5) * 8, ty - th);
+    ctx.stroke();
+    if (i % 9 === 0) {
+      ctx.fillStyle = ['#f2a7c3', '#ffd98a', '#e8f2f8'][i % 3];
+      ctx.beginPath(); ctx.arc(tx, ty - th - 2, 2.6, 0, 6.29); ctx.fill();
+    }
+  }
+  // A worn path and a split-rail fence behind the dock.
+  ctx.fillStyle = 'rgba(160,128,88,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(150, WATER_Y + 66, 150, 17, -0.05, 0, 6.29);
+  ctx.fill();
+  ctx.strokeStyle = '#6e5136';
+  ctx.lineWidth = 4;
+  for (const fx of [18, 74, 130]) {
+    ctx.beginPath(); ctx.moveTo(fx, WATER_Y + 34); ctx.lineTo(fx, WATER_Y - 6); ctx.stroke();
+  }
+  ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(8, WATER_Y + 2); ctx.lineTo(142, WATER_Y - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(8, WATER_Y + 20); ctx.lineTo(142, WATER_Y + 14); ctx.stroke();
   // A pine and the market stall's striped awning at the shore.
   pine(ctx, 52, WATER_Y + 6, 168, pal.hillNear);
   pine(ctx, 104, WATER_Y + 14, 118, pal.hillNear);
@@ -568,6 +763,36 @@ function drawDockAndAngler(ctx, g, pal) {
   ctx.fillRect(lx - 24, ly - 13, 16, 24);
   ctx.fillStyle = lit > 0.04 ? '#ffd9a0' : '#9aa4ae';
   ctx.fillRect(lx - 21, ly - 9, 10, 15);
+
+  // Festoon lights strung from the stall to the lantern pole.
+  const x0 = 104;
+  const y0 = WATER_Y - 96;
+  const x1 = lx;
+  const y1 = ly - 14;
+  ctx.strokeStyle = 'rgba(40,32,24,0.75)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + 44, x1, y1);
+  ctx.stroke();
+  const bulbColours = ['#ffd98a', '#ffb35c', '#f2a7c3', '#aee6b8'];
+  for (let i = 1; i < 9; i++) {
+    const t = i / 9;
+    const bx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * ((x0 + x1) / 2) + t * t * x1;
+    const by = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (Math.max(y0, y1) + 44) + t * t * y1;
+    if (lit > 0.04) {
+      const glow = ctx.createRadialGradient(bx, by + 7, 1, bx, by + 7, 20);
+      glow.addColorStop(0, `rgba(255,210,140,${0.65 * lit})`);
+      glow.addColorStop(1, 'rgba(255,190,110,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(bx - 21, by - 14, 42, 42);
+    }
+    ctx.strokeStyle = 'rgba(40,32,24,0.8)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by + 5); ctx.stroke();
+    ctx.fillStyle = lit > 0.04 ? bulbColours[i % 4] : 'rgba(220,226,232,0.8)';
+    ctx.beginPath(); ctx.arc(bx, by + 9, 3.6, 0, 6.29); ctx.fill();
+  }
 }
 
 function drawStall(ctx, g, pal) {
@@ -650,6 +875,23 @@ function drawAngler(ctx, g, pal, deckY) {
   // Head, hat and scarf.
   ctx.fillStyle = '#e8b48c';
   ctx.beginPath(); ctx.arc(3, -136 + bob, 13.5, 0, 6.29); ctx.fill();
+  // Nose, eye and a grey-streaked beard: a face, not a blank.
+  ctx.fillStyle = '#e0a878';
+  ctx.beginPath();
+  ctx.moveTo(14, -138 + bob); ctx.lineTo(20, -133 + bob); ctx.lineTo(13, -131 + bob);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a2118';
+  ctx.beginPath(); ctx.arc(9, -140 + bob, 1.9, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(120,104,92,0.9)';
+  ctx.beginPath();
+  ctx.ellipse(8, -126 + bob, 8.5, 6.5, 0.2, 0.2, 3.4);
+  ctx.fill();
+  // Coat pockets and buttons.
+  ctx.fillStyle = 'rgba(90,40,22,0.55)';
+  ctx.fillRect(-13, -84 + bob, 10, 8);
+  ctx.fillRect(7, -84 + bob, 10, 8);
+  ctx.fillStyle = '#f6c177';
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(1, -112 + i * 14 + bob, 1.9, 0, 6.29); ctx.fill(); }
   ctx.fillStyle = '#5d7a52';
   ctx.beginPath(); ctx.ellipse(3, -146 + bob, 24, 6, -0.06, 0, 6.29); ctx.fill();
   ctx.beginPath(); ctx.ellipse(1, -152 + bob, 14, 9, 0, Math.PI, 6.29); ctx.fill();
@@ -719,6 +961,18 @@ function drawLineAndBobber(ctx, g, pal) {
     ctx.ellipse(g.aimX, WATER_Y + 8, 44 * pulse, 11 * pulse, 0, 0, 6.29);
     ctx.stroke();
     ctx.setLineDash([]);
+    // The zone under the ring, named, with what feeds there.
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    const zoneText = `${zoneName(g.aimX)} · ${zoneHint(g.aimX)}`;
+    const zw = ctx.measureText(zoneText).width + 24;
+    ctx.fillStyle = 'rgba(10,24,38,0.72)';
+    ctx.beginPath(); ctx.roundRect(g.aimX - zw / 2, WATER_Y + 26, zw, 26, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,180,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#ffeec2';
+    ctx.textAlign = 'center';
+    ctx.fillText(zoneText, g.aimX, WATER_Y + 44);
     // Dotted preview of the cast arc.
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     for (let i = 1; i < 12; i++) {
