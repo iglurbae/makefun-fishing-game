@@ -24,6 +24,19 @@ export const SPECIES = [
   { id: 'king',     name: 'The Ember King',  rarity: 3, weight: 0.7, depth: 0.6, hours: [17, 21], kg: [6.0, 18.0], coinsPerKg: 200, fight: 0.97, body: '#c23b2e', belly: '#f6c177', fin: '#7e2118', pattern: 'crown' },
 ];
 
+// Three spots to read before casting (Q/E): each holds its own fish, and
+// the lure depth (W/S) must match where those fish cruise or bites crawl.
+export const SPOTS = [
+  { id: 'reeds', name: 'Reed Shallows', x: 540, hint: 'pike · perch · roach', fish: ['pike', 'perch', 'roach', 'minnow', 'koi'] },
+  { id: 'open', name: 'Open Water', x: 800, hint: 'trout · salmon · bream', fish: ['trout', 'salmon', 'bream', 'koi', 'moonkoi'] },
+  { id: 'deep', name: 'Deep Channel', x: 1060, hint: 'sturgeon · catfish · legends', fish: ['sturgeon', 'catfish', 'carp', 'eel', 'king'] },
+];
+export const LURE_DEPTHS = [
+  { name: 'Surface lure', depth: 0.18 },
+  { name: 'Mid lure', depth: 0.45 },
+  { name: 'Bottom lure', depth: 0.82 },
+];
+
 export const RARITY_NAMES = ['Common', 'Uncommon', 'Rare', 'Legendary'];
 export const RARITY_COLOURS = ['#b9c9d4', '#8fd18a', '#6fb7ff', '#ffc857'];
 
@@ -42,9 +55,9 @@ export const UPGRADES = [
 
 // One quest is drawn each morning; finishing it pays a bonus at day's end.
 export const QUESTS = [
-  { id: 'haul',   text: 'Land 8 fish today',            target: 8,   metric: 'count', bonus: 80 },
-  { id: 'weight', text: 'Land 15 kg of fish',           target: 15,  metric: 'kg',    bonus: 90 },
-  { id: 'worth',  text: 'Catch 350 coins’ worth',       target: 350, metric: 'worth', bonus: 100 },
+  { id: 'haul',   text: 'Land 10 fish today',           target: 10,  metric: 'count', bonus: 110 },
+  { id: 'weight', text: 'Land 25 kg of fish',           target: 25,  metric: 'kg',    bonus: 140 },
+  { id: 'worth',  text: 'Catch 900 coins’ worth',       target: 900, metric: 'worth', bonus: 180 },
   { id: 'rare',   text: 'Land a Rare or better fish',   target: 1,   metric: 'rare',  bonus: 120 },
   { id: 'heavy',  text: 'Land one fish over 4 kg',      target: 4,   metric: 'best',  bonus: 110 },
 ];

@@ -12,14 +12,14 @@ An original fishing game built for the [make.fun “best fishing game” competi
 
 You have one day on Embermere Lake, from first light at 06:00 until the lanterns come out at 22:00. The sky walks from dawn gold through noon blue to a firefly dusk, and the fourteen species of the lake feed at their own hours in their own water — Silver Minnows in the shallows at breakfast, Dusk Catfish and Glass Eels after dark, and somewhere out in the deep water, the Ember King.
 
-- **Read the water.** The shoal is visible through the surface, cruising at species depth under shafts of light, each fish shadowed on the water below. Rare fish carry a glint and a breathing aura. The lake reads in three named zones — Shallows, Midwater, the Deep — and the aim ring tells you what feeds under it.
+- **Read the water, pick your spot.** The shoal is visible through the surface, cruising at species depth under shafts of light, each fish shadowed on the water below. Walk the bank with **Q/E** between three spots — Reed Shallows (pike, perch), Open Water (trout, salmon) and the Deep Channel (sturgeon, catfish, legends) — and set the lure depth with **W/S**: surface, mid-water or lake bed. Spot and depth together decide which fish even look at the bait, and a lure at a fish's own depth is taken fast while the wrong depth means a long nibbling wait.
 - **Aim and cast.** Move the ring with mouse or arrow keys, hold to charge the cast power, release to throw. Wind pushes the cast.
 - **Strike on the dive — perfectly.** A visitor circles the bait, nibbles, then takes it — the bobber plunges and the “!” flies. Strike in the first instant for a **PERFECT STRIKE**: the hook sets deep, the fish tires faster and the market pays +15%. Strike early and you snatch the bait away.
 - **Fight on the tension meter.** Hold to reel inside the green band while the fish's stamina drains; the meter names what the rod hand feels (“a lake monster · ~9.7 kg”) before you ever see it. When it surges, ease off or the line sings into the red and snaps. Big fish leap, run the spool, and can shake free.
 - **Streaks pay.** Every consecutive landed fish adds +8% to its market value, up to +40% — and one snap, escape or early strike kills the streak. The flame badge counts it where everyone can see.
 - **Every catch is counted.** The tally bar never leaves the screen: fish caught, total kilos, haul worth, coins, and species landed out of fourteen. The catch card weighs, measures and prices each fish under its rarity stars; the journal (**L**) lists the day line by line and tracks the **Lake Dex** — all fourteen species, pip by pip.
 - **Sell and upgrade.** The market stall (**B**) buys the haul and sells four upgrade tracks — rod, line, bait and charm — three steps each, from Willow Wand to the Master's Rod, with the exact numbers each step buys.
-- **A quest a day.** Land eight fish, haul 15 kg, take a Rare, and so on, for a bonus at dusk, its progress bar filling under the tally. The day ends with a grade from E to **S — Keeper of the Lanterns**, then the next morning begins.
+- **A quest a day.** Land ten fish, haul 25 kg, catch 900 coins' worth, take a Rare, and so on, for a bonus at dusk, its progress bar filling under the tally. The day ends with a grade from E to **S — Keeper of the Lanterns**, then the next morning begins.
 
 All art is painted on canvas and all sound is synthesised with WebAudio — cast whoosh, bobber plip, bite alarm, straining reel clicks, catch jingles, lapping water and distant birds. There are no image or audio files. Every day is seeded (`?seed=N`), so a day can be replayed exactly.
 
@@ -27,6 +27,8 @@ All art is painted on canvas and all sound is synthesised with WebAudio — cast
 
 | Input | Action |
 | --- | --- |
+| Q / E | Walk the bank: Reed Shallows, Open Water, Deep Channel |
+| W / S | Lure depth: surface, mid-water, lake bed |
 | Mouse move / ← → (or A/D) | Aim the cast ring |
 | Hold Space or mouse, release | Charge and cast |
 | Space / click on the dive | Strike and hook |

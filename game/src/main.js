@@ -8,7 +8,7 @@
 import { SPECIES, WATER_Y } from './data.js';
 import {
   createGame, step, beginCharge, releaseCast, strike, dismissCatch,
-  sellHaul, buyUpgrade, nextDay, splash,
+  sellHaul, buyUpgrade, nextDay, splash, chooseSpot, cycleLure,
 } from './world.js';
 import { drawScene } from './render.js';
 import {
@@ -91,6 +91,11 @@ window.addEventListener('keydown', (event) => {
   if (key === 'arrowleft' || key === 'a') input.left = true;
   if (key === 'arrowright' || key === 'd') input.right = true;
   if (key === ' ') press();
+  else if (key === 'q') chooseSpot(g, -1);
+  else if (key === 'e') chooseSpot(g, 1);
+  else if (key === 'w' || key === 'arrowup') cycleLure(g, -1);
+  else if (key === 's' && g.panel !== 'market') cycleLure(g, 1);
+  else if (key === 'arrowdown') cycleLure(g, 1);
   else if (key === 'l' || key === 'tab') { event.preventDefault(); togglePanel('journal'); }
   else if (key === 'b') togglePanel('market');
   else if (key === 'h') { helpOpen = !helpOpen; g.panel = null; }
@@ -203,7 +208,8 @@ function applyShot(name) {
     g.message = 'PERFECT STRIKE! A Copper Salmon tears into the sunset…';
     g.messageTimer = 9;
   } else if (name === 'fight') {
-    // Mid-afternoon, a Stone Sturgeon surging, tension in the red.
+    // Mid-afternoon in the Deep Channel, a Stone Sturgeon surging.
+    g.spot = 2; g.lure = 2; g.lureDepth = 0.82; g.aimX = 1060;
     g.minutes = 15 * 60 + 8;
     g.coins = 94;
     g.upgrades = { rod: 1, line: 2, bait: 0, charm: 1 };
@@ -237,6 +243,7 @@ function applyShot(name) {
     g.messageTimer = 0;
   } else if (name === 'night') {
     // Lantern-light and the Moonkoi, held up on its catch card.
+    g.spot = 1; g.lure = 0; g.lureDepth = 0.18;
     g.minutes = 21 * 60 + 6;
     g.coins = 342;
     g.upgrades = { rod: 2, line: 2, bait: 2, charm: 1 };

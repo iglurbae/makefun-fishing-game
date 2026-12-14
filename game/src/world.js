@@ -5,7 +5,7 @@
 // journal counts every catch, and the market stall turns the haul into
 // coins and upgrades. Pure state and stepping — render.js only paints it.
 
-import { SPECIES, UPGRADES, QUESTS, DAY_START, DAY_END, WATER_Y, DOCK_X } from './data.js';
+import { SPECIES, UPGRADES, QUESTS, SPOTS, LURE_DEPTHS, DAY_START, DAY_END, WATER_Y, DOCK_X } from './data.js';
 import { sfx } from './audio.js';
 
 // Deterministic RNG (mulberry32) so ?seed=N replays a day exactly.
@@ -49,7 +49,9 @@ export function createGame(seed) {
     aimX: 760,
     power: 0, powerDir: 1,
     bobber: null,             // {x, y, vx, vy, landed, dip}
-    lureDepth: 0.35,
+    spot: 1,                  // index into SPOTS: reeds | open | deep
+    lure: 1,                  // index into LURE_DEPTHS: surface | mid | bottom
+    lureDepth: LURE_DEPTHS[1].depth,
     biteTimer: 0, biteWindow: 0, nibbleTimer: 0,
     hooked: null,             // the fish on the line during a fight
     fight: null,              // {distance, tension, stamina, surge, surgeTimer, reelHeld, strainTime}
@@ -115,6 +117,11 @@ function pickSpecies(g, nearX = null) {
       const far = clamp((nearX - 420) / 760, 0, 1);
       if (s.rarity >= 1) w *= 0.55 + far * 1.15;
       if (s.depth > 0.6) w *= 0.6 + far * 0.9;
+      // The chosen spot holds its own fish; the lure depth must match
+      // where a species cruises or it barely looks at the bait.
+      if (SPOTS[g.spot].fish.includes(s.id)) w *= 3.2;
+      const depthMatch = 1 - Math.abs(s.depth - g.lureDepth);
+      w *= 0.35 + depthMatch * depthMatch * 1.5;
     }
     total += w;
     return w;
@@ -197,6 +204,23 @@ export function questProgress(g) {
 }
 
 // ---- player actions, called from main.js input ----
+// Q/E walks the bank between spots; the aim ring follows to that water.
+export function chooseSpot(g, dir) {
+  if (g.panel || !['aim', 'charging'].includes(g.phase)) return;
+  g.spot = clamp(g.spot + dir, 0, SPOTS.length - 1);
+  g.aimX = SPOTS[g.spot].x;
+  say(g, `${SPOTS[g.spot].name} — ${SPOTS[g.spot].hint}.`, 2.4);
+  sfx.ui();
+}
+// W/S sets how deep the lure fishes; match it to the fish you can see.
+export function cycleLure(g, dir) {
+  if (g.panel || !['aim', 'charging', 'waiting'].includes(g.phase)) return;
+  g.lure = clamp(g.lure + dir, 0, LURE_DEPTHS.length - 1);
+  g.lureDepth = LURE_DEPTHS[g.lure].depth;
+  say(g, `${LURE_DEPTHS[g.lure].name} — fishing ${g.lure === 0 ? 'just under the surface' : g.lure === 1 ? 'mid-water' : 'on the lake bed'}.`, 2.4);
+  sfx.ui();
+}
+
 export function beginCharge(g) {
   if (g.phase !== 'aim' || g.panel) return;
   g.phase = 'charging';
@@ -381,6 +405,10 @@ export function step(g, dt, input) {
         visitor.x = clamp(b.x + (g.rng() < 0.5 ? -1 : 1) * (230 + g.rng() * 160), 360, 1240);
         visitor.dir = visitor.x < b.x ? 1 : -1;
         visitor.state = 'approach';
+        // A lure at the fish's own depth is taken fast; the wrong depth
+        // means a long, nibbling wait — reading the water pays.
+        const match = 1 - Math.abs(visitor.species.depth - g.lureDepth);
+        g.biteTimer *= 1.45 - match * 0.75;
         g.fish.push(visitor);
         g.hooked = visitor;
         splash(g, b.x, WATER_Y, 14);

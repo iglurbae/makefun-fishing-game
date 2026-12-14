@@ -3,7 +3,7 @@
 // cast power and fight tension meters, the catch journal, the market stall
 // panel with its upgrades, the catch card and the title and day-end cards.
 
-import { UPGRADES, RARITY_NAMES, RARITY_COLOURS, WATER_Y, SPECIES } from './data.js';
+import { UPGRADES, RARITY_NAMES, RARITY_COLOURS, WATER_Y, SPECIES, SPOTS, LURE_DEPTHS } from './data.js';
 import { clockText, haulValue, haulKg, questProgress, dexCount, sizeClass } from './world.js';
 import { drawFish, palette } from './render.js';
 
@@ -173,9 +173,41 @@ export function drawHud(ctx, g) {
   const windText = g.wind > 0.15 ? `wind → ${Math.abs(g.wind).toFixed(1)}` : g.wind < -0.15 ? `wind ← ${Math.abs(g.wind).toFixed(1)}` : 'still air';
   ctx.fillText(`${g.weather}  ·  ${windText}`, 1136, 88);
 
+  drawSpotBar(ctx, g);
   drawMeters(ctx, g);
   drawMessage(ctx, g);
   drawHint(ctx, g);
+}
+
+// Where you stand and how deep you fish: Q/E walks the bank between the
+// three spots, W/S sets the lure depth. Both change which fish bite.
+function drawSpotBar(ctx, g) {
+  if (g.phase === 'title' || g.panel) return;
+  const x = 16;
+  const y = 128;
+  ctx.fillStyle = 'rgba(10,24,38,0.66)';
+  ctx.beginPath(); ctx.roundRect(x, y, 348, 64, 11); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,210,255,0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#a8d8ff';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillText('SPOT  Q / E', x + 14, y + 20);
+  ctx.fillStyle = '#ffd9a0';
+  ctx.fillText('LURE  W / S', x + 196, y + 20);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.fillText(SPOTS[g.spot].name, x + 14, y + 42);
+  ctx.fillText(LURE_DEPTHS[g.lure].name, x + 196, y + 42);
+  // Spot pips: three waters, the chosen one lit.
+  SPOTS.forEach((s, i) => {
+    ctx.fillStyle = i === g.spot ? '#6fb7ff' : 'rgba(255,255,255,0.25)';
+    ctx.beginPath(); ctx.arc(x + 128 + i * 16, y + 16, i === g.spot ? 5 : 3.6, 0, 6.29); ctx.fill();
+  });
+  ctx.fillStyle = '#9fb8c8';
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.fillText(SPOTS[g.spot].hint, x + 14, y + 55);
 }
 
 function drawMeters(ctx, g) {
@@ -277,7 +309,7 @@ function drawMessage(ctx, g) {
 }
 
 const HINTS = {
-  aim: 'Mouse / ← → aim   ·   hold SPACE or mouse to charge the cast   ·   L journal   ·   B market   ·   H help   ·   M mute',
+  aim: 'Q/E spot · W/S lure depth · hold SPACE to charge the cast · L journal · B market · H help',
   charging: 'Release to cast — further water, warier fish',
   casting: '…',
   waiting: 'Watch the bobber. Strike with SPACE or a click the instant it dives!',
@@ -416,7 +448,7 @@ export function drawMarket(ctx, g, x = 216, y = 96) {
       rod: (l) => `reach +${l * 10}% · reel +${l * 22}%`,
       line: (l) => `tension limit ${100 + l * 16}`,
       bait: (l) => `bite −${l * 16}% · rare +${l * 55}%`,
-      charm: (l) => `weight +${l * 9}% · price +${l * 8}%`,
+      charm: (l) => `wt +${l * 9}% · price +${l * 8}%`,
     }[track.id];
     ctx.fillText(level >= 3 ? stat(level) : `${stat(level)}  →  ${stat(level + 1)}`, x + 28, rowY + 31);
     // Buy button.
@@ -664,8 +696,10 @@ export function drawDayEnd(ctx, g) {
 export function drawHelp(ctx, g) {
   const w = 600;
   const x = (1280 - w) / 2;
-  panelBox(ctx, x, 128, w, 452, 'How to fish Embermere');
+  panelBox(ctx, x, 96, w, 512, 'How to fish Embermere');
   const rows = [
+    ['Q / E', 'Walk the bank: Reed Shallows, Open Water, Deep Channel'],
+    ['W / S', 'Lure depth: surface, mid-water, lake bed'],
     ['Mouse / ← →', 'Aim the cast ring'],
     ['Hold SPACE / mouse', 'Charge the cast, release to throw'],
     ['SPACE / click on the dive', 'Strike and hook the fish'],
@@ -678,7 +712,7 @@ export function drawHelp(ctx, g) {
     ['H / Esc', 'Close this help'],
   ];
   rows.forEach(([key, text], i) => {
-    const ry = 212 + i * 37;
+    const ry = 186 + i * 35;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffd9a0';
     ctx.font = 'bold 16.5px system-ui, sans-serif';
@@ -690,5 +724,5 @@ export function drawHelp(ctx, g) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#bcd6e4';
   ctx.font = 'italic 15.5px Georgia, serif';
-  ctx.fillText('Deep, far water and the right hour bring the rare ones. Watch the shoal.', 640, 556);
+  ctx.fillText('Right spot, right lure depth, right hour — that is the whole craft.', 640, 584);
 }
